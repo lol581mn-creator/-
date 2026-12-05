@@ -1,0 +1,374 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- قائمة السيارات النادرة + كلمات مفتاحية من لوحات البيع والدليل
+local RareCars = {
+	"هيميرو إتش إتش 2 2009",
+	"ليكسون LX IS2 2016",
+	"كاديلو CT5 2020",
+	"هيونداك إكسوسو 2004",
+	"جينوس جي جي 8 2021",
+	"جيبو شيرووكو تراكهاوك 2018",
+	"مازيراتو إم سي إم سي 2 2021",
+	"مسابقة بي ام وي إي إم 3 2021",
+	"أودو RS4 أفانت 2023",
+	"تويوتو مارك 1992 II",
+	"التقاط 2006 AAN",
+	"نطاسات - سفاري أزرق 2008",
+	"شيفرون كورفيتو 2015",
+	"دورية نيسسات المحلية 2003",
+	"جيمز سيررو 2021",
+	"دورية نيسات 2025 2025",
+	"كلوزر شاس أأن 2009",
+	"ليكسون LX LX6 سبورت 2022",
+	"نطاسات - سفاري رمادي 2008",
+	"تيسلو موديل 3 2018",
+	"ميتسوبيشو باجيرو سبورت 2020",
+	"نيسسات دورية السوبر سفاري الذهبية 2023",
+	"سوبر سفاري",
+	"سفاري أزرق",
+	"سفاري رمادي",
+	"شاس",
+	"كورفيتو",
+	"مارك 1992",
+	"باجيرو",
+	"تراكهاوك",
+	"مازيراتو",
+	"كاديلو",
+	"هيميرو",
+	"نيسسات"
+}
+
+local detectionEnabled = true
+local uiVisible = true
+local notifiedCars = {}
+local highlightedCars = {}
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RareCarSystemGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- زر إظهار الواجهة عند إخفائها
+local showUiButton = Instance.new("TextButton")
+showUiButton.Name = "ShowUiButton"
+showUiButton.Size = UDim2.new(0, 125, 0, 34)
+showUiButton.Position = UDim2.new(0, 16, 0.5, -17)
+showUiButton.BackgroundColor3 = Color3.fromRGB(22, 24, 29)
+showUiButton.Text = "إظهار الواجهة"
+showUiButton.TextColor3 = Color3.fromRGB(255, 215, 0)
+showUiButton.TextSize = 14
+showUiButton.Font = Enum.Font.GothamBold
+showUiButton.Visible = false
+showUiButton.Parent = screenGui
+Instance.new("UICorner", showUiButton).CornerRadius = UDim.new(0, 8)
+local showStroke = Instance.new("UIStroke", showUiButton)
+showStroke.Color = Color3.fromRGB(255, 200, 40)
+showStroke.Thickness = 1.5
+
+-- لوحة التحكم الرئيسية
+local controlFrame = Instance.new("Frame")
+controlFrame.Name = "ControlPanel"
+controlFrame.Size = UDim2.new(0, 225, 0, 166)
+controlFrame.Position = UDim2.new(0, 16, 0.5, -83)
+controlFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 27)
+controlFrame.BorderSizePixel = 0
+controlFrame.Parent = screenGui
+Instance.new("UICorner", controlFrame).CornerRadius = UDim.new(0, 12)
+local panelStroke = Instance.new("UIStroke", controlFrame)
+panelStroke.Color = Color3.fromRGB(255, 200, 40)
+panelStroke.Thickness = 1.8
+
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, -16, 0, 26)
+panelTitle.Position = UDim2.new(0, 8, 0, 6)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Text = "رادار تشليح أبو حمد"
+panelTitle.TextColor3 = Color3.fromRGB(255, 215, 0)
+panelTitle.TextSize = 15
+panelTitle.Font = Enum.Font.GothamBold
+panelTitle.TextXAlignment = Enum.TextXAlignment.Right
+panelTitle.Parent = controlFrame
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -16, 0, 20)
+statusLabel.Position = UDim2.new(0, 8, 0, 30)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "الحالة: مفعّل"
+statusLabel.TextColor3 = Color3.fromRGB(90, 235, 130)
+statusLabel.TextSize = 13
+statusLabel.Font = Enum.Font.GothamMedium
+statusLabel.TextXAlignment = Enum.TextXAlignment.Right
+statusLabel.Parent = controlFrame
+
+-- زر تشغيل / إيقاف الكشف
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "ToggleDetectionButton"
+toggleButton.Size = UDim2.new(1, -20, 0, 32)
+toggleButton.Position = UDim2.new(0, 10, 0, 54)
+toggleButton.BackgroundColor3 = Color3.fromRGB(35, 145, 75)
+toggleButton.Text = "إيقاف الكشف"
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.TextSize = 14
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.Parent = controlFrame
+Instance.new("UICorner", toggleButton).CornerRadius = UDim.new(0, 8)
+
+-- زر فحص الساحة عند الطلب (بدون لاق مستمر)
+local scanBtn = Instance.new("TextButton")
+scanBtn.Name = "ScanAreaButton"
+scanBtn.Size = UDim2.new(1, -20, 0, 30)
+scanBtn.Position = UDim2.new(0, 10, 0, 90)
+scanBtn.BackgroundColor3 = Color3.fromRGB(45, 95, 175)
+scanBtn.Text = "فحص الساحة الآن"
+scanBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+scanBtn.TextSize = 13
+scanBtn.Font = Enum.Font.GothamBold
+scanBtn.Parent = controlFrame
+Instance.new("UICorner", scanBtn).CornerRadius = UDim.new(0, 8)
+
+-- زر إخفاء الواجهة
+local hideButton = Instance.new("TextButton")
+hideButton.Name = "HideUiButton"
+hideButton.Size = UDim2.new(1, -20, 0, 26)
+hideButton.Position = UDim2.new(0, 10, 1, -32)
+hideButton.BackgroundColor3 = Color3.fromRGB(45, 49, 58)
+hideButton.Text = "إخفاء الواجهة"
+hideButton.TextColor3 = Color3.fromRGB(225, 225, 225)
+hideButton.TextSize = 13
+hideButton.Font = Enum.Font.GothamMedium
+hideButton.Parent = controlFrame
+Instance.new("UICorner", hideButton).CornerRadius = UDim.new(0, 8)
+
+-- بانر التنبيه العلوي
+local alertFrame = Instance.new("Frame")
+alertFrame.Name = "AlertFrame"
+alertFrame.Size = UDim2.new(0, 410, 0, 76)
+alertFrame.Position = UDim2.new(0.5, -205, 0, -90)
+alertFrame.BackgroundColor3 = Color3.fromRGB(22, 24, 29)
+alertFrame.BorderSizePixel = 0
+alertFrame.Parent = screenGui
+Instance.new("UICorner", alertFrame).CornerRadius = UDim.new(0, 12)
+local alertStroke = Instance.new("UIStroke", alertFrame)
+alertStroke.Color = Color3.fromRGB(255, 200, 40)
+alertStroke.Thickness = 2
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -24, 0, 26)
+titleLabel.Position = UDim2.new(0, 12, 0, 8)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "🚨 تم رصد سيارة نادرة!"
+titleLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+titleLabel.TextSize = 17
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Right
+titleLabel.Parent = alertFrame
+
+local detailLabel = Instance.new("TextLabel")
+detailLabel.Size = UDim2.new(1, -24, 0, 28)
+detailLabel.Position = UDim2.new(0, 12, 0, 36)
+detailLabel.BackgroundTransparency = 1
+detailLabel.Text = ""
+detailLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
+detailLabel.TextSize = 14
+detailLabel.Font = Enum.Font.GothamMedium
+detailLabel.TextXAlignment = Enum.TextXAlignment.Right
+detailLabel.TextTruncate = Enum.TextTruncate.AtEnd
+detailLabel.Parent = alertFrame
+
+local alertSound = Instance.new("Sound")
+alertSound.SoundId = "rbxassetid://9118823107"
+alertSound.Volume = 0.65
+alertSound.Parent = SoundService
+
+local activeAlertToken = 0
+
+local function showAlert(carName)
+	if not detectionEnabled or not uiVisible then return end
+
+	activeAlertToken += 1
+	local token = activeAlertToken
+
+	detailLabel.Text = "السيارة: " .. carName
+	alertSound:Play()
+
+	TweenService:Create(
+		alertFrame,
+		TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(0.5, -205, 0, 20) }
+	):Play()
+
+	task.delay(4, function()
+		if activeAlertToken == token then
+			TweenService:Create(
+				alertFrame,
+				TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = UDim2.new(0.5, -205, 0, -90) }
+			):Play()
+		end
+	end)
+end
+
+local function normalize(str)
+	if typeof(str) ~= "string" then return "" end
+	return string.lower(string.gsub(str, "%s+", " "))
+end
+
+local normalizedList = {}
+for _, name in ipairs(RareCars) do
+	table.insert(normalizedList, {
+		raw = name,
+		norm = normalize(name)
+	})
+end
+
+local function findMatch(str)
+	local n = normalize(str)
+	if n == "" then return nil end
+	for _, entry in ipairs(normalizedList) do
+		if string.find(n, entry.norm, 1, true) then
+			return entry.raw
+		end
+	end
+	return nil
+end
+
+local function getCarContainer(obj)
+	local cur = obj
+	while cur and cur ~= workspace do
+		if cur:IsA("Model") then
+			return cur
+		end
+		cur = cur.Parent
+	end
+	return obj:IsA("Folder") and obj or nil
+end
+
+local function highlightCar(target)
+	if not detectionEnabled or not target or not target.Parent then return end
+	if target:FindFirstChild("RareCarHighlight") then return end
+
+	local hl = Instance.new("Highlight")
+	hl.Name = "RareCarHighlight"
+	hl.FillColor = Color3.fromRGB(255, 215, 0)
+	hl.OutlineColor = Color3.fromRGB(255, 0, 0)
+	hl.FillTransparency = 0.45
+	hl.OutlineTransparency = 0
+	hl.Adornee = target
+	hl.Parent = target
+
+	table.insert(highlightedCars, hl)
+end
+
+local function clearHighlights()
+	for _, hl in ipairs(highlightedCars) do
+		if hl and hl.Parent then
+			hl:Destroy()
+		end
+	end
+	table.clear(highlightedCars)
+end
+
+local function notifyAndHighlight(container, name, playAlert)
+	if not detectionEnabled then return end
+	if container and container.Parent then
+		highlightCar(container)
+	end
+
+	local key = container or name
+	if playAlert and not notifiedCars[key] then
+		notifiedCars[key] = true
+		showAlert(name)
+	end
+end
+
+local function checkItem(item, playAlert)
+	if not detectionEnabled or not item or not item.Parent then return end
+
+	if item:IsA("Model") then
+		local m = findMatch(item.Name)
+		if m then
+			notifyAndHighlight(item, m, playAlert)
+		end
+	elseif item:IsA("TextLabel") or item:IsA("TextButton") then
+		local m = findMatch(item.Text)
+		if m then
+			notifyAndHighlight(getCarContainer(item), m, playAlert)
+		end
+	elseif item:IsA("StringValue") then
+		local m = findMatch(item.Value)
+		if m then
+			notifyAndHighlight(getCarContainer(item), m, playAlert)
+		end
+	end
+end
+
+local function scanOnce(playAlert)
+	if not detectionEnabled then return end
+	for _, item in ipairs(workspace:GetDescendants()) do
+		if item:IsA("Model") or item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("StringValue") then
+			checkItem(item, playAlert)
+		end
+	end
+end
+
+local function setDetectionState(enabled)
+	detectionEnabled = enabled
+	if enabled then
+		statusLabel.Text = "الحالة: مفعّل"
+		statusLabel.TextColor3 = Color3.fromRGB(90, 235, 130)
+		toggleButton.Text = "إيقاف الكشف"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(35, 145, 75)
+	else
+		statusLabel.Text = "الحالة: متوقف"
+		statusLabel.TextColor3 = Color3.fromRGB(255, 105, 105)
+		toggleButton.Text = "تشغيل الكشف"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(175, 45, 45)
+		clearHighlights()
+		alertFrame.Position = UDim2.new(0.5, -205, 0, -90)
+	end
+end
+
+local function setUiVisible(visible)
+	uiVisible = visible
+	controlFrame.Visible = visible
+	showUiButton.Visible = not visible
+	if not visible then
+		alertFrame.Position = UDim2.new(0.5, -205, 0, -90)
+	end
+end
+
+toggleButton.MouseButton1Click:Connect(function()
+	setDetectionState(not detectionEnabled)
+end)
+
+scanBtn.MouseButton1Click:Connect(function()
+	scanOnce(true)
+end)
+
+hideButton.MouseButton1Click:Connect(function()
+	setUiVisible(false)
+end)
+
+showUiButton.MouseButton1Click:Connect(function()
+	setUiVisible(true)
+end)
+
+-- فحص أولي خفيف عند الدخول بدون تنبيه صوتي
+scanOnce(false)
+
+-- متابعة أي مودل أو لوحة نصية جديدة تدخل الماب فقط
+workspace.DescendantAdded:Connect(function(desc)
+	if not detectionEnabled then return end
+	if desc:IsA("Model") or desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("StringValue") then
+		task.delay(0.25, function()
+			if detectionEnabled and desc.Parent then
+				checkItem(desc, true)
+			end
+		end)
+	end
+end)
