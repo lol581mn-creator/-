@@ -1,0 +1,130 @@
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local running = false
+local found = {}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RareCarFinder"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(280, 260)
+main.Position = UDim2.new(0.5, -140, 0.5, -130)
+main.BackgroundColor3 = Color3.fromRGB(22, 22, 27)
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 45)
+title.BackgroundColor3 = Color3.fromRGB(170, 120, 0)
+title.Text = "⭐ نادرة فقط"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 19
+title.Font = Enum.Font.GothamBold
+title.Parent = main
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, -20, 0, 40)
+button.Position = UDim2.fromOffset(10, 55)
+button.BackgroundColor3 = Color3.fromRGB(170, 120, 0)
+button.Text = "تشغيل الكشف"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 16
+button.Parent = main
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 25)
+status.Position = UDim2.fromOffset(10, 100)
+status.BackgroundTransparency = 1
+status.TextColor3 = Color3.new(1, 1, 1)
+status.Text = "الحالة: متوقف"
+status.Parent = main
+
+local list = Instance.new("TextLabel")
+list.Size = UDim2.new(1, -20, 0, 115)
+list.Position = UDim2.fromOffset(10, 135)
+list.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+list.TextColor3 = Color3.fromRGB(255, 210, 70)
+list.TextYAlignment = Enum.TextYAlignment.Top
+list.TextWrapped = true
+list.Text = "السيارات النادرة:"
+list.Parent = main
+
+Instance.new("UICorner", list).CornerRadius = UDim.new(0, 8)
+
+local function scan()
+    for _, car in ipairs(workspace:GetDescendants()) do
+        if car:IsA("Model") and not found[car] then
+            if car.Name:find("نادرة") then
+                found[car] = true
+
+                list.Text = list.Text .. "\n⭐ " .. car.Name
+
+                local h = Instance.new("Highlight")
+                h.Name = "RareHighlight"
+                h.FillColor = Color3.fromRGB(255, 190, 0)
+                h.OutlineColor = Color3.fromRGB(255, 230, 80)
+                h.Adornee = car
+                h.Parent = car
+            end
+        end
+    end
+end
+
+button.MouseButton1Click:Connect(function()
+    running = not running
+
+    button.Text = running and "إيقاف الكشف" or "تشغيل الكشف"
+    status.Text = running and "الحالة: يعمل" or "الحالة: متوقف"
+
+    if running then
+        task.spawn(function()
+            while running do
+                scan()
+                task.wait(2)
+            end
+        end)
+    end
+end)
+
+-- سحب الواجهة
+local dragging = false
+local dragStart
+local startPos
+
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local delta = input.Position - dragStart
+
+        main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
