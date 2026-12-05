@@ -1,0 +1,50 @@
+
+local CollectionService = game:GetService("CollectionService")
+local StarterGui = game:GetService("StarterGui")
+
+local function highlightRareCar(car)
+    if not car:IsA("Model") then return end
+
+    local part = car.PrimaryPart
+        or car:FindFirstChildWhichIsA("BasePart", true)
+
+    if not part then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.FillColor = Color3.fromRGB(255, 190, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 230, 80)
+    highlight.FillTransparency = 0.55
+    highlight.Adornee = car
+    highlight.Parent = car
+
+    local gui = Instance.new("BillboardGui")
+    gui.Adornee = part
+    gui.Size = UDim2.fromOffset(180, 45)
+    gui.StudsOffset = Vector3.new(0, 5, 0)
+    gui.AlwaysOnTop = true
+    gui.Parent = car
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.Text = "⭐ RARE: " .. car.Name
+    label.TextColor3 = Color3.fromRGB(255, 200, 0)
+    label.TextScaled = true
+    label.Parent = gui
+
+    pcall(function()
+        StarterGui:SetCore("SendNotification", {
+            Title = "Rare Car Found!",
+            Text = car.Name,
+            Duration = 5
+        })
+    end)
+end
+
+-- للسيارات الموسومة RareCar في تجربتك
+for _, car in CollectionService:GetTagged("RareCar") do
+    highlightRareCar(car)
+end
+
+CollectionService:GetInstanceAddedSignal("RareCar")
+    :Connect(highlightRareCar)
